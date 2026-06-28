@@ -16,8 +16,18 @@ def execute_tool(tool_call):
 
     if function_name == "Read":
         file_path = arguments["file_path"]
+
         with open(file_path, "r", encoding="utf-8") as f:
             return f.read()
+
+    elif function_name == "Write":
+        file_path = arguments["file_path"]
+        content = arguments["content"]
+
+        with open(file_path, "w", encoding="utf-8") as f:
+            f.write(content)
+
+        return "Successfully wrote file."
 
     raise RuntimeError(f"Unknown tool: {function_name}")
 
@@ -43,24 +53,45 @@ def main():
     ]
 
     tools = [
-        {
-            "type": "function",
-            "function": {
-                "name": "Read",
-                "description": "Read and return the contents of a file",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "file_path": {
-                            "type": "string",
-                            "description": "The path to the file to read",
-                        }
-                    },
-                    "required": ["file_path"],
+    {
+        "type": "function",
+        "function": {
+            "name": "Read",
+            "description": "Read and return the contents of a file",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "The path to the file to read",
+                    }
                 },
+                "required": ["file_path"],
             },
-        }
-    ]
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "Write",
+            "description": "Write content to a file",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "The path of the file to write to",
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "The content to write to the file",
+                    },
+                },
+                "required": ["file_path", "content"],
+            },
+        },
+    },
+]
 
     while True:
         chat = client.chat.completions.create(
