@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import subprocess
 from openai import OpenAI
 
 API_KEY = os.getenv("OPENROUTER_API_KEY")
@@ -16,7 +17,6 @@ def execute_tool(tool_call):
 
     if function_name == "Read":
         file_path = arguments["file_path"]
-
         with open(file_path, "r", encoding="utf-8") as f:
             return f.read()
 
@@ -28,6 +28,18 @@ def execute_tool(tool_call):
             f.write(content)
 
         return "Successfully wrote file."
+
+    elif function_name == "Bash":
+        command = arguments["command"]
+
+        result = subprocess.run(
+            command,
+            shell=True,
+            capture_output=True,
+            text=True,
+        )
+
+        return result.stdout + result.stderr
 
     raise RuntimeError(f"Unknown tool: {function_name}")
 
@@ -53,45 +65,62 @@ def main():
     ]
 
     tools = [
-    {
-        "type": "function",
-        "function": {
-            "name": "Read",
-            "description": "Read and return the contents of a file",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "file_path": {
-                        "type": "string",
-                        "description": "The path to the file to read",
-                    }
+        {
+            "type": "function",
+            "function": {
+                "name": "Read",
+                "description": "Read and return the contents of a file",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "file_path": {
+                            "type": "string",
+                            "description": "The path to the file to read",
+                        }
+                    },
+                    "required": ["file_path"],
                 },
-                "required": ["file_path"],
             },
         },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "Write",
-            "description": "Write content to a file",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "file_path": {
-                        "type": "string",
-                        "description": "The path of the file to write to",
+        {
+            "type": "function",
+            "function": {
+                "name": "Write",
+                "description": "Write content to a file",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "file_path": {
+                            "type": "string",
+                            "description": "The path of the file to write to",
+                        },
+                        "content": {
+                            "type": "string",
+                            "description": "The content to write to the file",
+                        },
                     },
-                    "content": {
-                        "type": "string",
-                        "description": "The content to write to the file",
-                    },
+                    "required": ["file_path", "content"],
                 },
-                "required": ["file_path", "content"],
             },
         },
-    },
-]
+        {
+            "type": "function",
+            "function": {
+                "name": "Bash",
+                "description": "Execute a shell command",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "command": {
+                            "type": "string",
+                            "description": "The command to execute",
+                        }
+                    },
+                    "required": ["command"],
+                },
+            },
+        },
+    ]
 
     while True:
         chat = client.chat.completions.create(
@@ -105,15 +134,12 @@ def main():
 
         message = chat.choices[0].message
 
-        # Save assistant response
         messages.append(message)
 
-        # No tool calls -> final answer
         if not message.tool_calls:
             print(message.content, end="")
             break
 
-        # Execute every tool call
         for tool_call in message.tool_calls:
             result = execute_tool(tool_call)
 
